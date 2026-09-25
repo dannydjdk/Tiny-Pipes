@@ -9,6 +9,7 @@ import com.dannyandson.tinypipes.components.full.AbstractFullPipe;
 import com.dannyandson.tinypipes.components.full.RedstonePipe;
 import com.dannyandson.tinypipes.components.full.RefinedStorageCablePipe;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -24,6 +25,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.ModelBakery;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -32,6 +34,8 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3fc;
+
+import java.util.List;
 
 public class PipeBlockEntityRenderer implements BlockEntityRenderer<PipeBlockEntity, PipeBlockEntityRenderState> {
 
@@ -85,6 +89,19 @@ public class PipeBlockEntityRenderer implements BlockEntityRenderer<PipeBlockEnt
         // Submit the cached geometry; the collector owns batching (no endBatch).
         collector.submitCustomGeometry(poseStack, cutoutBlockRenderType(),
                 (pose, consumer) -> cache.replay(consumer, pose.pose()));
+
+        // Block-breaking cracks. Vanilla's destroy pass only draws the block model, which is
+        // particle-only here, so replay the cached geometry under the crumbling render type.
+        if (state.breakProgress != null) {
+            ModelFeatureRenderer.CrumblingOverlay crumbling = state.breakProgress;
+            // Crumbling blends, so custom geometry lands in the translucent phase (OIT phase when enabled).
+            List<RenderType> destroyTypes = Minecraft.getInstance().gameRenderer.useImprovedTransparency()
+                    ? ModelBakery.DESTROY_TYPES_OIT : ModelBakery.DESTROY_TYPES;
+            collector.submitCustomGeometry(poseStack, destroyTypes.get(crumbling.progress()), (pose, consumer) -> {
+                VertexConsumer decal = new SheetedDecalTextureGenerator(consumer, crumbling.cameraPose(), 1.0F);
+                cache.replayCrumbling(decal, pose);
+            });
+        }
     }
 
     /**
@@ -135,16 +152,16 @@ public class PipeBlockEntityRenderer implements BlockEntityRenderer<PipeBlockEnt
                 Integer connectionColor = connectionColorFor(rsPipe, capPipe, pipe, channelColor, direction);
                 drawSide(pipe.getPipeSideStatus(direction), slot, poseStack, builder, sprite, combinedLight, direction.getAxisDirection(), color, connectionColor, pipe.getNeighborIsPipeCluster(direction), chevronColors, alpha);
                 poseStack.translate(0, 0, 1);
-                poseStack.mulPose(Axis.YP.rotationDegrees(90));
+                poseStack.rotate(Axis.YP.rotationDegrees(90));
             }
 
             Integer connectionColor = connectionColorFor(rsPipe, capPipe, pipe, channelColor, Direction.UP);
-            poseStack.mulPose(Axis.XP.rotationDegrees(90));
+            poseStack.rotate(Axis.XP.rotationDegrees(90));
             poseStack.translate(0, 0, -1);
             drawSide(pipe.getPipeSideStatus(Direction.UP), slot, poseStack, builder, sprite, combinedLight, Direction.AxisDirection.POSITIVE, color, connectionColor, pipe.getNeighborIsPipeCluster(Direction.UP), chevronColors, alpha);
 
             connectionColor = connectionColorFor(rsPipe, capPipe, pipe, channelColor, Direction.DOWN);
-            poseStack.mulPose(Axis.YP.rotationDegrees(180));
+            poseStack.rotate(Axis.YP.rotationDegrees(180));
             poseStack.translate(-1, 0, -1);
             drawSide(pipe.getPipeSideStatus(Direction.DOWN), slot, poseStack, builder, sprite, combinedLight, Direction.AxisDirection.NEGATIVE, color, connectionColor, pipe.getNeighborIsPipeCluster(Direction.DOWN), chevronColors, alpha);
 
@@ -329,7 +346,7 @@ public class PipeBlockEntityRenderer implements BlockEntityRenderer<PipeBlockEnt
                 float pcX = 1f - (xmin + xmax) / 2f;
                 float pcZ = (y0 + y1) / 2f;
                 poseStack.translate(pcX, 0.5f, pcZ);
-                poseStack.mulPose(Axis.YP.rotationDegrees(180));
+                poseStack.rotate(Axis.YP.rotationDegrees(180));
                 poseStack.translate(-pcX, -0.5f, -pcZ);
             }
             RenderHelper.drawCube(poseStack, builder, chevron,

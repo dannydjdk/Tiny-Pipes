@@ -155,6 +155,12 @@ public class CapturingVertexConsumer implements VertexConsumer {
     }
 
     @Override
+    public VertexConsumer setUv3(float u, float v) {
+        // Sheeted decal UVs — not used by pipe rendering, but required by the VertexConsumer interface beginning in 26.3
+        return this;
+    }
+
+    @Override
     public VertexConsumer setLineWidth(float width) {
         // Not used by pipe rendering, but required by the 26.1 VertexConsumer interface
         return this;

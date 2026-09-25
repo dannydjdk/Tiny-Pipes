@@ -47,33 +47,33 @@ public class RenderHelper {
         poseStack.translate(0,0,1.0-y2);
 
         //front
-        poseStack.mulPose(Axis.XP.rotationDegrees(-90));
+        poseStack.rotate(Axis.XP.rotationDegrees(-90));
         poseStack.translate(0,0,z2);
         drawRectangle(builder,poseStack,1-x2,1-x1,1-y2,1-y1,sprite,combinedLight,color,alpha);
         poseStack.translate(0,0,1-z2);
 
         //right
-        poseStack.mulPose(Axis.YP.rotationDegrees(90));
+        poseStack.rotate(Axis.YP.rotationDegrees(90));
         poseStack.translate(0,0,1-x1);
         drawRectangle(builder,poseStack,1-z2,1-z1,1-y2,1-y1,sprite,combinedLight,color,alpha);
         poseStack.translate(0,0,x1);
 
         //back
-        poseStack.mulPose(Axis.YP.rotationDegrees(90));
+        poseStack.rotate(Axis.YP.rotationDegrees(90));
         poseStack.translate(0,0,1-z1);
         drawRectangle(builder,poseStack,x1,x2,1-y2,1-y1,sprite,combinedLight,color,alpha);
         poseStack.translate(0,0,z1);
 
         //left
-        poseStack.mulPose(Axis.YP.rotationDegrees(90));
+        poseStack.rotate(Axis.YP.rotationDegrees(90));
         poseStack.translate(0,0,x2);
         drawRectangle(builder,poseStack,z1,z2,1-y2,1-y1,sprite,combinedLight,color,alpha);
         poseStack.translate(0,0,1-x2);
 
         //bottom
         if (caps) {
-            poseStack.mulPose(Axis.XP.rotationDegrees(-90));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(-90));
+            poseStack.rotate(Axis.XP.rotationDegrees(-90));
+            poseStack.rotate(Axis.ZP.rotationDegrees(-90));
             poseStack.translate(-1, 0, 1 - y1);
             drawRectangle(builder, poseStack, x1, x2, z1, z2, sprite, combinedLight, color, alpha);
         }

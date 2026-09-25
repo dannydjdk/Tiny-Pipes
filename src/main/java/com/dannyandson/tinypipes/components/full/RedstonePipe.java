@@ -51,7 +51,7 @@ public class RedstonePipe extends AbstractFullPipe{
     @Override
     protected boolean canAutoConnectTo(Level level, BlockPos neighborPos, Direction direction) {
         BlockState neighborState = level.getBlockState(neighborPos);
-        return neighborState.getBlock().canConnectRedstone(neighborState, level, neighborPos, direction.getOpposite());
+        return neighborState.shouldRedstoneWireConnectTo(level, neighborPos, direction.getOpposite());
     }
 
     @Nullable
@@ -195,7 +195,7 @@ public class RedstonePipe extends AbstractFullPipe{
     public int getInputSignal(PipeBlockEntity pipeBlockEntity, Direction direction){
         BlockPos neighbor = pipeBlockEntity.getBlockPos().relative(direction);
         BlockState neighborState = pipeBlockEntity.getLevel().getBlockState(neighbor);
-        return  (neighborState.getBlock().canConnectRedstone(neighborState, pipeBlockEntity.getLevel(),neighbor,direction.getOpposite()))
+        return  (neighborState.shouldRedstoneWireConnectTo(pipeBlockEntity.getLevel(),neighbor,direction.getOpposite()))
                 ? pipeBlockEntity.getLevel().getSignal(neighbor,direction)
                 : ((neighborState.isRedstoneConductor(pipeBlockEntity.getLevel(),neighbor))
                 ?pipeBlockEntity.getLevel().getBestNeighborSignal(neighbor)

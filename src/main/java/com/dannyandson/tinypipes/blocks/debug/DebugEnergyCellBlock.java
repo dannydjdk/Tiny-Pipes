@@ -1,7 +1,6 @@
 package com.dannyandson.tinypipes.blocks.debug;
 
 import com.dannyandson.tinypipes.setup.ModRegistration;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
@@ -21,15 +20,8 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
  */
 public class DebugEnergyCellBlock extends BaseEntityBlock {
 
-    public static final MapCodec<DebugEnergyCellBlock> CODEC = simpleCodec(DebugEnergyCellBlock::new);
-
     public DebugEnergyCellBlock(Properties props) {
         super(props);
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override

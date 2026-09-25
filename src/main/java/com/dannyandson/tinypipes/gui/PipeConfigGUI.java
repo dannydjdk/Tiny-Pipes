@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -134,8 +135,8 @@ public class PipeConfigGUI extends Screen {
         float centerY = height / 2f - 15; // keep in sync with panelY's vertical offset above
         hitPose.translate(centerX, centerY, 150);
         hitPose.scale(SCALE, -SCALE, SCALE);
-        hitPose.mulPose(Axis.XP.rotationDegrees(-rotationX));
-        hitPose.mulPose(Axis.YP.rotationDegrees(rotationY));
+        hitPose.rotate(Axis.XP.rotationDegrees(-rotationX));
+        hitPose.rotate(Axis.YP.rotationDegrees(rotationY));
         hitPose.translate(-0.5, -0.5, -0.5);
         Matrix4f mvMatrix = new Matrix4f(hitPose.last().pose());
         hoveredFace = hitTestIndicators(mvMatrix, mouseX, mouseY);
@@ -276,7 +277,7 @@ public class PipeConfigGUI extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
         int button = event.button();
-        if (button == 0 || button == 1) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT) {
             isDragging = true;
             activeButton = button;
             clickCandidate = true;
@@ -292,12 +293,12 @@ public class PipeConfigGUI extends Screen {
         int button = event.button();
         double mouseX = event.x();
         double mouseY = event.y();
-        if (button == activeButton && (button == 0 || button == 1)) {
+        if (button == activeButton && (button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT)) {
             if (clickCandidate && hoveredFace != null) {
                 double dx = mouseX - clickStartX;
                 double dy = mouseY - clickStartY;
                 if (dx * dx + dy * dy < CLICK_THRESHOLD_SQ) {
-                    toggleConnection(hoveredFace, button == 1);
+                    toggleConnection(hoveredFace, button == InputConstants.MOUSE_BUTTON_RIGHT);
                 }
             }
             isDragging = false;
@@ -319,7 +320,7 @@ public class PipeConfigGUI extends Screen {
             if (dx * dx + dy * dy >= CLICK_THRESHOLD_SQ) {
                 clickCandidate = false;
             }
-            if (button == 0) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 rotationY += (float) dragX * DRAG_SENSITIVITY;
                 rotationX -= (float) dragY * DRAG_SENSITIVITY;
                 rotationX = Math.max(-90f, Math.min(90f, rotationX));

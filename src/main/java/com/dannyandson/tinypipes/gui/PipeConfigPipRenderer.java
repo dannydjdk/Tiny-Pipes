@@ -87,9 +87,9 @@ public class PipeConfigPipRenderer extends PictureInPictureRenderer<PipeConfigPi
         poseStack.scale(SCALE, SCALE, SCALE);
         // 180° X rotation flips Y and Z without changing winding order,
         // converting from screen-down Y to model-up Y.
-        poseStack.mulPose(Axis.XP.rotationDegrees(180));
-        poseStack.mulPose(Axis.XP.rotationDegrees(-state.rotationX()));
-        poseStack.mulPose(Axis.YP.rotationDegrees(state.rotationY()));
+        poseStack.rotate(Axis.XP.rotationDegrees(180));
+        poseStack.rotate(Axis.XP.rotationDegrees(-state.rotationX()));
+        poseStack.rotate(Axis.YP.rotationDegrees(state.rotationY()));
         poseStack.translate(-0.5, -0.5, -0.5);
 
         // Each pass captures geometry into a consumer (transform baked per vertex),
@@ -333,23 +333,23 @@ public class PipeConfigPipRenderer extends PictureInPictureRenderer<PipeConfigPi
                         break;
                     case SOUTH:
                         poseStack.translate(0.5, 0.5, posOff + d);
-                        poseStack.mulPose(Axis.YP.rotationDegrees(180));
+                        poseStack.rotate(Axis.YP.rotationDegrees(180));
                         break;
                     case EAST:
                         poseStack.translate(posOff + d, 0.5, 0.5);
-                        poseStack.mulPose(Axis.YP.rotationDegrees(90));
+                        poseStack.rotate(Axis.YP.rotationDegrees(90));
                         break;
                     case WEST:
                         poseStack.translate(negOff - d, 0.5, 0.5);
-                        poseStack.mulPose(Axis.YP.rotationDegrees(-90));
+                        poseStack.rotate(Axis.YP.rotationDegrees(-90));
                         break;
                     case UP:
                         poseStack.translate(0.5, posOff + d, 0.5);
-                        poseStack.mulPose(Axis.XP.rotationDegrees(-90));
+                        poseStack.rotate(Axis.XP.rotationDegrees(-90));
                         break;
                     case DOWN:
                         poseStack.translate(0.5, negOff - d, 0.5);
-                        poseStack.mulPose(Axis.XP.rotationDegrees(90));
+                        poseStack.rotate(Axis.XP.rotationDegrees(90));
                         break;
                 }
 
@@ -363,7 +363,7 @@ public class PipeConfigPipRenderer extends PictureInPictureRenderer<PipeConfigPi
                 // so labels stay at their correct inward/outward positions.
                 boolean needsFlip = inward;
                 if (needsFlip) {
-                    poseStack.mulPose(Axis.YP.rotationDegrees(180));
+                    poseStack.rotate(Axis.YP.rotationDegrees(180));
                 }
                 poseStack.scale(ts, -ts, ts);
                 poseStack.translate(-textWidth / 2.0, -font.lineHeight / 2.0, 0);

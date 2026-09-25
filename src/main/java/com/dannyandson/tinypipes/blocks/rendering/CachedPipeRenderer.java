@@ -3,6 +3,7 @@ package com.dannyandson.tinypipes.blocks.rendering;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -70,6 +71,38 @@ public class CachedPipeRenderer {
                     .setUv1(v.overlayU, v.overlayV)
                     .setUv2(v.lightU, v.lightV)
                     .setNormal(v.normalX, v.normalY, v.normalZ);
+        }
+    }
+
+    /**
+     * Replay cached vertices for the block-breaking crack overlay.
+     **/
+    public void replayCrumbling(VertexConsumer builder, PoseStack.Pose pose) {
+        List<CachedVertex> verts = cachedVertices;
+        Vector3f e1 = new Vector3f(), e2 = new Vector3f(), n = new Vector3f();
+        for (int q = 0; q + 3 < verts.size(); q += 4) {
+            CachedVertex v0 = verts.get(q), v1 = verts.get(q + 1), v2 = verts.get(q + 2), v3 = verts.get(q + 3);
+            e1.set(v1.x - v0.x, v1.y - v0.y, v1.z - v0.z);
+            e2.set(v2.x - v0.x, v2.y - v0.y, v2.z - v0.z);
+            e1.cross(e2, n);
+            if (n.lengthSquared() < 1.0e-12f) {
+                // Degenerate first triangle; use the other half of the quad
+                e1.set(v2.x - v0.x, v2.y - v0.y, v2.z - v0.z);
+                e2.set(v3.x - v0.x, v3.y - v0.y, v3.z - v0.z);
+                e1.cross(e2, n);
+            }
+            if (n.lengthSquared() < 1.0e-12f) n.set(0f, 1f, 0f);
+            else n.normalize();
+
+            for (int i = 0; i < 4; i++) {
+                CachedVertex v = verts.get(q + i);
+                builder.addVertex(pose, v.x, v.y, v.z)
+                        .setColor(-1)
+                        .setUv(0, 0)
+                        .setUv1(0, 10)
+                        .setUv2(v.lightU, v.lightV)
+                        .setNormal(pose, n.x, n.y, n.z);
+            }
         }
     }
 

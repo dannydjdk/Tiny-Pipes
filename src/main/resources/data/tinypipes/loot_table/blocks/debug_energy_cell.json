@@ -1,4 +1,10 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:registered",
+      "value": "tinypipes:debug_energy_cell"
+    }
+  ],
   "type": "minecraft:block",
   "pools": [
     {

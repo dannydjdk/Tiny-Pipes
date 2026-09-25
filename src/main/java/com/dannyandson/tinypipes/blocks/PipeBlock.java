@@ -7,7 +7,6 @@ import com.dannyandson.tinypipes.components.full.PipeSide;
 import com.dannyandson.tinypipes.components.full.RedstonePipe;
 import com.dannyandson.tinypipes.items.SpeedUpgradeItem;
 import com.dannyandson.tinypipes.setup.ModRegistration;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -15,6 +14,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
@@ -44,17 +44,11 @@ import org.jspecify.annotations.Nullable;
 
 public class PipeBlock extends BaseEntityBlock {
 
-    public static final MapCodec<PipeBlock> CODEC = simpleCodec(PipeBlock::new);
     private static final net.minecraft.tags.TagKey<Item> WRENCH_TAG =
             ItemTags.create(Identifier.fromNamespaceAndPath("c", "tools/wrench"));
 
     public PipeBlock(Properties props) {
         super(props);
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     /**
@@ -85,7 +79,7 @@ public class PipeBlock extends BaseEntityBlock {
     }
 
     @Override
-    public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction direction) {
+    protected boolean shouldRedstoneWireConnectTo(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction direction) {
         return true;
     }
 
@@ -205,8 +199,8 @@ public class PipeBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void spawnDestroyParticles(Level p_152422_, Player p_152423_, BlockPos p_152424_, BlockState p_152425_) {
-        super.spawnDestroyParticles(p_152422_, p_152423_, p_152424_, Blocks.OBSIDIAN.defaultBlockState());
+    public void spawnDestroyByEntityParticles(Level p_152422_, @Nullable Entity p_152423_, BlockPos p_152424_, BlockState p_152425_) {
+        super.spawnDestroyByEntityParticles(p_152422_, p_152423_, p_152424_, Blocks.OBSIDIAN.defaultBlockState());
     }
 
     @Nullable

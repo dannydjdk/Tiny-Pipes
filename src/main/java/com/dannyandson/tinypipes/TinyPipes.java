@@ -44,7 +44,7 @@ public class TinyPipes
 
         modEventBus.addListener(this::setup);
 
-        modContainer.registerConfig(ModConfig.Type.SERVER, Config.SERVER_CONFIG);
+        modContainer.registerConfig(ModConfig.Type.SYNCED, Config.SERVER_CONFIG);
 
         // Refined Storage is an optional dependency. When present, register the cable item (before the
         // item DeferredRegister fires in register() below) and hook the capability event. The guard keeps

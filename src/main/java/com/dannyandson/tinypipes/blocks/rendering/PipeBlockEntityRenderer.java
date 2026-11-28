@@ -134,7 +134,7 @@ public class PipeBlockEntityRenderer implements BlockEntityRenderer<PipeBlockEnt
         for (AbstractFullPipe pipe : pipes) {
             if (pipe instanceof RefinedStorageCablePipe cable) {
                 // RS cable renders as a small center core with nubs toward connected sides, not 2x2 quadrants.
-                drawRsCable(poseStack, builder, cable, combinedLight, alpha);
+                drawRsCable(poseStack, builder, cable, !single, combinedLight, alpha);
                 continue;
             }
             RedstonePipe rsPipe = (pipe instanceof RedstonePipe) ? (RedstonePipe) pipe : null;
@@ -172,13 +172,15 @@ public class PipeBlockEntityRenderer implements BlockEntityRenderer<PipeBlockEnt
     }
 
     /**
-     * Renders the Refined Storage cable: a small center core plus a thin nub toward each connected side.
+     * Renders the Refined Storage cable: a small center core plus a thin nub toward each connected side;
+     * in a bundle, unconnected sides get a short stub standing proud of the quadrant stubs.
      * Drawn in block-local space using the outer PoseStack (no per-pipe push/pop, like the center cube).
      */
-    private static void drawRsCable(PoseStack poseStack, VertexConsumer builder, RefinedStorageCablePipe cable, int combinedLight, float alpha) {
+    private static void drawRsCable(PoseStack poseStack, VertexConsumer builder, RefinedStorageCablePipe cable, boolean bundle, int combinedLight, float alpha) {
         TextureAtlasSprite white = PipeBlockEntity.getWhitePipeSprite();
         int color = cable.getColor();
-        float lo = 0.45f, hi = 0.55f;
+        float lo = RefinedStorageCablePipe.CORE_MIN, hi = RefinedStorageCablePipe.CORE_MAX;
+        float s = RefinedStorageCablePipe.STUB_DEPTH, c = RefinedStorageCablePipe.BUNDLE_CUBE_DEPTH;
 
         // center core
         RenderHelper.drawCube(poseStack, builder, white, lo, hi, lo, hi, lo, hi, combinedLight, color, alpha);
@@ -188,8 +190,21 @@ public class PipeBlockEntityRenderer implements BlockEntityRenderer<PipeBlockEnt
         // maps to world Z (depth), and its z-param maps to world Y (height). Map each world Direction
         // onto the correct drawCube parameter accordingly.
         for (Direction d : Direction.values()) {
-            if (!cable.isConnected(d)) continue;
             float x0 = lo, x1 = hi, y0 = lo, y1 = hi, z0 = lo, z1 = hi;
+            if (!cable.isConnected(d)) {
+                if (!bundle) continue;
+                // Stub from depth s to the bundle center cube surface (same parameter mapping as below).
+                switch (d) {
+                    case EAST  -> { x0 = s; x1 = c; }
+                    case WEST  -> { x0 = 1f - c; x1 = 1f - s; }
+                    case UP    -> { z0 = 1f - c; z1 = 1f - s; }
+                    case DOWN  -> { z0 = s; z1 = c; }
+                    case SOUTH -> { y0 = 1f - c; y1 = 1f - s; }
+                    case NORTH -> { y0 = s; y1 = c; }
+                }
+                RenderHelper.drawCube(poseStack, builder, white, x0, x1, y0, y1, z0, z1, combinedLight, color, alpha);
+                continue;
+            }
             switch (d) {
                 case EAST  -> { x0 = 0f; x1 = lo; }   // world +X (x-param is flipped)
                 case WEST  -> { x0 = hi; x1 = 1f; }   // world -X

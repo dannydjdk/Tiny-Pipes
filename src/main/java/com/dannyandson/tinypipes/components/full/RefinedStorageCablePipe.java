@@ -2,14 +2,19 @@ package com.dannyandson.tinypipes.components.full;
 
 import com.dannyandson.tinypipes.TinyPipes;
 import com.dannyandson.tinypipes.blocks.PipeBlockEntity;
+import com.dannyandson.tinypipes.blocks.PipeConnectionState;
 import com.dannyandson.tinypipes.components.RenderHelper;
 import com.dannyandson.tinypipes.setup.ClientSetup;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import org.jspecify.annotations.Nullable;
 import java.util.EnumMap;
@@ -29,6 +34,15 @@ public class RefinedStorageCablePipe extends AbstractFullPipe {
 
     /** Tint used for the center-core cable geometry (steel blue-gray). */
     public static final int CABLE_COLOR = 0xFF9DB2C4;
+
+    /** Cable cross-section bounds (block-local 0..1), shared by renderer, shape and hit test. */
+    public static final float CORE_MIN = 0.45f, CORE_MAX = 0.55f;
+
+    /** In a bundle, unconnected sides show a stub from this depth (from the face) to the center cube. */
+    public static final float STUB_DEPTH = 0.265625f;
+
+    /** Face-to-surface depth of the bundle center cube. */
+    public static final float BUNDLE_CUBE_DEPTH = 0.3125f;
 
     /**
      * RS {@code NetworkNodeContainerProvider}, kept opaque so this class references no RS types.
@@ -83,6 +97,45 @@ public class RefinedStorageCablePipe extends AbstractFullPipe {
 
     public boolean isConnected(Direction direction) {
         return Boolean.TRUE.equals(connections.get(direction));
+    }
+
+    // Side state mirrors the RS connection set; any stored wrench/GUI state is ignored.
+    @Override
+    public PipeConnectionState getPipeSideStatus(Direction direction) {
+        return isConnected(direction) ? PipeConnectionState.ENABLED : PipeConnectionState.DISABLED;
+    }
+
+    // RS owns connections, so wrench toggles and GUI packets are no-ops.
+    @Override
+    public void setConnectionState(PipeBlockEntity pipeBlockEntity, Direction direction, PipeConnectionState state) { }
+
+    // No per-side configuration for cables.
+    @Override
+    public void openGUI(PipeBlockEntity pipeBlockEntity, Player player) { }
+
+    /** Collision/outline shape matching the rendered cable: arms on connected sides, stubs elsewhere when bundled. */
+    public VoxelShape getShape(boolean bundle) {
+        VoxelShape shape = Shapes.empty();
+        for (Direction d : Direction.values()) {
+            if (isConnected(d))
+                shape = Shapes.or(shape, armBox(d, 0, CORE_MIN * 16));
+            else if (bundle)
+                shape = Shapes.or(shape, armBox(d, STUB_DEPTH * 16, BUNDLE_CUBE_DEPTH * 16));
+        }
+        return shape;
+    }
+
+    // Box on the cable axis toward d, spanning [from, to] pixels measured inward from that face.
+    private static VoxelShape armBox(Direction d, double from, double to) {
+        double lo = CORE_MIN * 16, hi = CORE_MAX * 16;
+        return switch (d) {
+            case NORTH -> Block.box(lo, lo, from, hi, hi, to);
+            case SOUTH -> Block.box(lo, lo, 16 - to, hi, hi, 16 - from);
+            case WEST  -> Block.box(from, lo, lo, to, hi, hi);
+            case EAST  -> Block.box(16 - to, lo, lo, 16 - from, hi, hi);
+            case DOWN  -> Block.box(lo, from, lo, hi, to, hi);
+            case UP    -> Block.box(lo, 16 - to, lo, hi, 16 - from, hi);
+        };
     }
 
     @Override

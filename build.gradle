@@ -2,7 +2,7 @@ plugins {
     id 'eclipse'
     id 'idea'
     id 'maven-publish'
-    id 'net.neoforged.moddev' version '2.0.141'
+    id 'net.neoforged.moddev' version '2.0.149'
 }
 
 version = mod_version
@@ -47,13 +47,13 @@ repositories {
 }
 
 dependencies {
-    implementation "curse.maven:tiny-redstone-453746:7942270"
+    implementation "curse.maven:tiny-redstone-453746:9603040"
 
-    implementation "curse.maven:evilcraft-74610:8334398"
-    implementation "curse.maven:cyclops-core-232758:8334427"
+    implementation "curse.maven:evilcraft-74610:9775916"
+    implementation "curse.maven:cyclops-core-232758:9732086"
 
-    implementation "curse.maven:jei-238222:8292136"
-    implementation "curse.maven:jade-324717:8326300"
+    implementation "curse.maven:jei-238222:9193052"
+    implementation "curse.maven:jade-324717:9156414"
 
     implementation "curse.maven:refined-storage-243076:8211383"
 }

@@ -5,6 +5,7 @@ import com.dannyandson.tinypipes.components.full.AbstractCapFullPipe;
 import com.dannyandson.tinypipes.components.full.AbstractFullPipe;
 import com.dannyandson.tinypipes.components.full.PipeSide;
 import com.dannyandson.tinypipes.components.full.RedstonePipe;
+import com.dannyandson.tinypipes.components.full.RefinedStorageCablePipe;
 import com.dannyandson.tinypipes.items.SpeedUpgradeItem;
 import com.dannyandson.tinypipes.setup.Registration;
 import com.mojang.serialization.MapCodec;
@@ -323,6 +324,11 @@ public class PipeBlock extends BaseEntityBlock {
                     :Block.box(5, 5, 5, 11, 11, 11);
 
             for (AbstractFullPipe pipe : pipes) {
+                // RS cable geometry differs from quadrant arms; it supplies its own shape.
+                if (pipe instanceof RefinedStorageCablePipe cable) {
+                    shape = Shapes.or(shape, cable.getShape(!single));
+                    continue;
+                }
                 if(pipe.getPipeSideStatus(Direction.NORTH)!= PipeConnectionState.DISABLED){
                     shape = (single)
                             ?Shapes.or(shape,Block.box(6.875, 6.875, 0, 9.125, 9.125, 6.875))

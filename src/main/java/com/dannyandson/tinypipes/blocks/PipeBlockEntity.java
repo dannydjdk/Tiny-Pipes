@@ -300,16 +300,6 @@ public class PipeBlockEntity extends BlockEntity {
                                             (y < 0.32) ? Direction.DOWN :
                                                     (z > 0.68) ? Direction.SOUTH :
                                                             Direction.NORTH;
-            // Refined Storage cable runs through the center of each face. If the ray lands on the
-            // center band (and a cable is present), select it instead of a 2x2 quadrant slot.
-            if (slotUsed(RefinedStorageCablePipe.SLOT)) {
-                double a, b;
-                if (dir.getAxis() == Direction.Axis.X) { a = y; b = z; }
-                else if (dir.getAxis() == Direction.Axis.Y) { a = x; b = z; }
-                else { a = x; b = y; }
-                if (a > 0.4296875 && a < 0.5703125 && b > 0.4296875 && b < 0.5703125)
-                    return new PipeSide(this, getPipe(RefinedStorageCablePipe.SLOT), dir);
-            }
             int slot = -1;
             if (dir == Direction.NORTH || dir == Direction.SOUTH) {
                 slot = (y > .5) ? (x > .5) ? 1 : 0 : (x > .5) ? 3 : 2;
@@ -318,11 +308,35 @@ public class PipeBlockEntity extends BlockEntity {
             } else {
                 slot = (z > .5) ? (x > .5) ? 0 : 1 : (x > .5) ? 2 : 3;
             }
+            // Select the RS cable only where its geometry was hit and no quadrant arm covers it there.
+            if (getPipe(RefinedStorageCablePipe.SLOT) instanceof RefinedStorageCablePipe cable
+                    && hitsCable(cable, dir, x, y, z)) {
+                AbstractFullPipe quadrant = getPipe(slot);
+                if (quadrant == null || quadrant.getPipeSideStatus(dir) == PipeConnectionState.DISABLED)
+                    return new PipeSide(this, cable, dir);
+            }
             if (this.slotUsed(slot)) {
                 return new PipeSide(this, getPipe(slot), dir);
             }
         }
         return null;
+    }
+
+    // True if the (nudged) hit point lies within the bundled cable's arm or stub on the given face.
+    private static boolean hitsCable(RefinedStorageCablePipe cable, Direction dir, double x, double y, double z) {
+        double a, b;
+        if (dir.getAxis() == Direction.Axis.X) { a = y; b = z; }
+        else if (dir.getAxis() == Direction.Axis.Y) { a = x; b = z; }
+        else { a = x; b = y; }
+        float lo = RefinedStorageCablePipe.CORE_MIN, hi = RefinedStorageCablePipe.CORE_MAX;
+        if (a <= lo || a >= hi || b <= lo || b >= hi) return false;
+        if (cable.isConnected(dir)) return true;
+        double depth = switch (dir) {
+            case WEST -> x; case EAST -> 1 - x;
+            case DOWN -> y; case UP -> 1 - y;
+            case NORTH -> z; case SOUTH -> 1 - z;
+        };
+        return depth >= RefinedStorageCablePipe.STUB_DEPTH - 0.002;
     }
 
     public void tick() {

@@ -1,11 +1,13 @@
 package com.dannyandson.tinypipes.blocks;
 
+import com.dannyandson.tinypipes.TinyPipes;
 import com.dannyandson.tinypipes.api.Registry;
 import com.dannyandson.tinypipes.components.full.AbstractCapFullPipe;
+import com.dannyandson.tinypipes.components.full.AbstractCenterCablePipe;
 import com.dannyandson.tinypipes.components.full.AbstractFullPipe;
 import com.dannyandson.tinypipes.components.full.PipeSide;
+import com.dannyandson.tinypipes.components.full.PrettyPipesCablePipe;
 import com.dannyandson.tinypipes.components.full.RedstonePipe;
-import com.dannyandson.tinypipes.components.full.RefinedStorageCablePipe;
 import com.dannyandson.tinypipes.items.SpeedUpgradeItem;
 import com.dannyandson.tinypipes.setup.Registration;
 import com.mojang.serialization.MapCodec;
@@ -124,6 +126,19 @@ public class PipeBlock extends BaseEntityBlock {
                 pipeBlockEntity.markRenderDirty();
             }
         }
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        // Pretty Pipes cable must leave the PP network when the whole block goes after the block entity (and capability) is gone.
+        boolean hadPpCable = TinyPipes.PP_LOADED
+                && !level.isClientSide
+                && !state.is(newState.getBlock())
+                && level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBlockEntity
+                && pipeBlockEntity.getPipe(AbstractCenterCablePipe.SLOT) instanceof PrettyPipesCablePipe;
+        super.onRemove(state, level, pos, newState, movedByPiston);
+        if (hadPpCable)
+            com.dannyandson.tinypipes.setup.PrettyPipesIntegration.onRemoved(level, pos, state);
     }
 
     @Override
@@ -324,8 +339,8 @@ public class PipeBlock extends BaseEntityBlock {
                     :Block.box(5, 5, 5, 11, 11, 11);
 
             for (AbstractFullPipe pipe : pipes) {
-                // RS cable geometry differs from quadrant arms; it supplies its own shape.
-                if (pipe instanceof RefinedStorageCablePipe cable) {
+                // Center cable geometry differs from quadrant arms; it supplies its own shape.
+                if (pipe instanceof AbstractCenterCablePipe cable) {
                     shape = Shapes.or(shape, cable.getShape(!single));
                     continue;
                 }

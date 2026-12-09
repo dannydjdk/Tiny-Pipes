@@ -38,6 +38,7 @@ neoForge {
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 repositories {
+    mavenCentral()
     maven {
         url "https://cursemaven.com"
         content {
@@ -59,7 +60,13 @@ dependencies {
     implementation "curse.maven:cyclops-core-232758:8006281"
 
     implementation "curse.maven:refined-storage-243076:8211701"
-//    implementation "curse.maven:sodium-394468:6382651"
+
+    // Pretty Pipes with the pipe segment API (not released yet).
+    // for test runs, put PrettyPipes-1.22.1-all.jar (the one with bundled libraries) in run/mods.
+    compileOnly files("libs/PrettyPipes-1.22.1.jar")
+    // PP's PipeNetwork implements a jgrapht interface; PP bundles jgrapht via jar-in-jar, which isn't on our compile classpath.
+    compileOnly "org.jgrapht:jgrapht-core:1.5.3"
+    implementation "curse.maven:pretty-pipes-fluids-479142:7093193"
 }
 
 def resourceTargets = ['META-INF/neoforge.mods.toml', 'pack.mcmeta']

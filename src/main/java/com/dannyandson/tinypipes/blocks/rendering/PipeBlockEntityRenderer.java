@@ -1,13 +1,15 @@
 package com.dannyandson.tinypipes.blocks.rendering;
 
 import com.dannyandson.tinypipes.Config;
+import com.dannyandson.tinypipes.TinyPipes;
 import com.dannyandson.tinypipes.blocks.PipeBlockEntity;
 import com.dannyandson.tinypipes.blocks.PipeConnectionState;
 import com.dannyandson.tinypipes.components.RenderHelper;
 import com.dannyandson.tinypipes.components.full.AbstractCapFullPipe;
+import com.dannyandson.tinypipes.components.full.AbstractCenterCablePipe;
 import com.dannyandson.tinypipes.components.full.AbstractFullPipe;
+import com.dannyandson.tinypipes.components.full.PrettyPipesCablePipe;
 import com.dannyandson.tinypipes.components.full.RedstonePipe;
-import com.dannyandson.tinypipes.components.full.RefinedStorageCablePipe;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -42,6 +44,13 @@ public class PipeBlockEntityRenderer implements BlockEntityRenderer<PipeBlockEnt
 
         // Replay cached vertices with the real PoseStack (applies block-to-world transform)
         cache.replay(poseStack, buffer, combinedLight);
+
+        // Pretty Pipes items move every frame, so they're drawn outside the vertex cache.
+        if (TinyPipes.PP_LOADED
+                && pipeBlockEntity.getCamouflageBlockState() == null
+                && pipeBlockEntity.getPipe(AbstractCenterCablePipe.SLOT) instanceof PrettyPipesCablePipe) {
+            com.dannyandson.tinypipes.setup.PrettyPipesIntegration.renderItems(pipeBlockEntity, partialTick, poseStack, buffer, combinedLight, combinedOverlay);
+        }
     }
 
     /**
@@ -87,8 +96,10 @@ public class PipeBlockEntityRenderer implements BlockEntityRenderer<PipeBlockEnt
 
         poseStack.pushPose();
 
-        //draw center cube
-        if (single)
+        //draw center cube (a lone Pretty Pipes cable is an open frame, so items stay visible inside)
+        if (single && pipes[0] instanceof PrettyPipesCablePipe) {
+            // no center cube
+        } else if (single)
             RenderHelper.drawCube(poseStack, builder, sprite, 0.4f, 0.6f, 0.4f, 0.6f, 0.4f, 0.6f, combinedLight, 0xFFFFFFFF, alpha);
         else
             RenderHelper.drawCube(poseStack, builder, sprite, 0.3125f, 0.6875f, 0.3125f, 0.6875f, 0.3125f, 0.6875f, combinedLight, 0xFFFFFFFF, alpha);
@@ -103,9 +114,12 @@ public class PipeBlockEntityRenderer implements BlockEntityRenderer<PipeBlockEnt
             int[] chevronColors = computeChevronColors(upgrades);
             poseStack.pushPose();
 
-            // Refined Storage cable renders through the center core, not a 2x2 quadrant slot.
-            if (pipe instanceof RefinedStorageCablePipe cable) {
-                drawRsCable(poseStack, builder, cable, !single, combinedLight, alpha);
+            // Center cables render through the center core, not a 2x2 quadrant slot.
+            if (pipe instanceof AbstractCenterCablePipe cable) {
+                if (cable instanceof PrettyPipesCablePipe ppCable)
+                    drawPrettyPipesCable(poseStack, builder, ppCable, pipes, !single, combinedLight, alpha);
+                else
+                    drawCenterCable(poseStack, builder, cable, !single, combinedLight, alpha);
                 poseStack.popPose();
                 continue;
             }
@@ -273,18 +287,18 @@ public class PipeBlockEntityRenderer implements BlockEntityRenderer<PipeBlockEnt
     }
 
     /**
-     * Draws the Refined Storage cable through the center core of the block: a small central cube plus
-     * a thin nub toward each connected side; in a bundle, unconnected sides get a short stub standing
-     * proud of the quadrant stubs so the cable is visible. Connection state is computed server-side
-     * (RefinedStorageIntegration#refreshConnections) and read here for rendering. Uses the white pipe
-     * sprite tinted with the cable color, so no dedicated texture is required for the in-world cable.
+     * Draws a solid center cable (e.g. Refined Storage) through the center core of the block: a small
+     * central cube plus a thin nub toward each connected side; in a bundle, unconnected sides get a short
+     * stub standing proud of the quadrant stubs so the cable is visible. Connection state is computed
+     * server-side by the cable's integration and read here for rendering. Uses the white pipe sprite
+     * tinted with the cable color, so no dedicated texture is required for the in-world cable.
      * Drawn in block-local 0..1 coordinates, matching the center-cube convention.
      */
-    private static void drawRsCable(PoseStack poseStack, VertexConsumer builder, RefinedStorageCablePipe cable, boolean bundle, int combinedLight, float alpha) {
+    private static void drawCenterCable(PoseStack poseStack, VertexConsumer builder, AbstractCenterCablePipe cable, boolean bundle, int combinedLight, float alpha) {
         TextureAtlasSprite white = PipeBlockEntity.getWhitePipeSprite();
         int color = cable.getColor();
-        float lo = RefinedStorageCablePipe.CORE_MIN, hi = RefinedStorageCablePipe.CORE_MAX;
-        float s = RefinedStorageCablePipe.STUB_DEPTH, c = RefinedStorageCablePipe.BUNDLE_CUBE_DEPTH;
+        float lo = cable.coreMin(), hi = cable.coreMax();
+        float s = cable.stubDepth(), c = AbstractCenterCablePipe.BUNDLE_CUBE_DEPTH;
 
         // center core
         RenderHelper.drawCube(poseStack, builder, white, lo, hi, lo, hi, lo, hi, combinedLight, color, alpha);
@@ -319,6 +333,125 @@ public class PipeBlockEntityRenderer implements BlockEntityRenderer<PipeBlockEnt
             }
             RenderHelper.drawCube(poseStack, builder, white, x0, x1, y0, y1, z0, z1, combinedLight, color, alpha);
         }
+    }
+
+    /**
+     * Draws the Pretty Pipes cable as a thin open frame like a Pretty Pipes pipe but shaped like other Tiny Pipes.
+     */
+    private static void drawPrettyPipesCable(PoseStack poseStack, VertexConsumer builder, PrettyPipesCablePipe cable, AbstractFullPipe[] pipes, boolean bundle, int combinedLight, float alpha) {
+        TextureAtlasSprite white = PipeBlockEntity.getWhitePipeSprite();
+        int color = cable.getColor();
+        float a = cable.coreMin(), b = cable.coreMax(), t = PrettyPipesCablePipe.BAR;
+        float[][] corners = {{a, a + t}, {b - t, b}};
+        // Where connected rails end: the center cube's faces, or the core (hidden in the bundle cube).
+        float c0 = bundle ? a : PrettyPipesCablePipe.CUBE_MIN, c1 = bundle ? b : PrettyPipesCablePipe.CUBE_MAX;
+        float ct = PrettyPipesCablePipe.CUBE_BAR;
+
+        if (!bundle) {
+            float[][] cubeCorners = {{c0, c0 + ct}, {c1 - ct, c1}};
+            for (float[] k1 : cubeCorners) {
+                for (float[] k2 : cubeCorners) {
+                    worldBox(poseStack, builder, white, k1[0], k1[1], c0, c1, k2[0], k2[1], combinedLight, color, alpha);
+                    worldBox(poseStack, builder, white, c0 + ct, c1 - ct, k1[0], k1[1], k2[0], k2[1], combinedLight, color, alpha);
+                    worldBox(poseStack, builder, white, k1[0], k1[1], k2[0], k2[1], c0 + ct, c1 - ct, combinedLight, color, alpha);
+                }
+            }
+        }
+
+        float depth = cable.stubDepth(), cube = AbstractCenterCablePipe.BUNDLE_CUBE_DEPTH;
+        for (Direction d : Direction.values()) {
+            boolean positive = d.getAxisDirection() == Direction.AxisDirection.POSITIVE;
+            float s0, s1;
+            if (cable.isConnected(d)) {
+                // Rails from the face (or the connector plate) to the center cube or core.
+                s0 = positive ? c1 : 0f;
+                s1 = positive ? 1f : c0;
+                if (!bundle) {
+                    // The cable's bars continue across the cube face so the rails meet the cube's edges.
+                    drawCrossBars(poseStack, builder, white, d, positive ? c1 - ct : c0, positive ? c1 : c0 + ct,
+                            c0 + ct, c1 - ct, a, b, t, combinedLight, color, alpha);
+                }
+                if (cable.facesPipe(d) && !quadrantConnects(pipes, d)) {
+                    float p = PrettyPipesCablePipe.PLATE_DEPTH;
+                    drawPlate(poseStack, builder, white, d, positive ? 1f - p : 0f, positive ? 1f : p, a, b, t, combinedLight, color, alpha);
+                    if (positive) s1 = 1f - p;
+                    else s0 = p;
+                }
+            } else if (bundle) {
+                // Short rails from the stub depth to the bundle center cube surface, with a square at the outer end.
+                s0 = positive ? 1f - cube : depth;
+                s1 = positive ? 1f - depth : cube;
+                float r0 = positive ? s1 - t : s0, r1 = positive ? s1 : s0 + t;
+                drawRing(poseStack, builder, white, d, r0, r1, a, b, t, combinedLight, color, alpha);
+                // Rails stop where the square starts so no faces overlap.
+                if (positive) s1 = r0;
+                else s0 = r1;
+            } else continue;
+            for (float[] k1 : corners)
+                for (float[] k2 : corners)
+                    plateBox(poseStack, builder, white, d, s0, s1, k1[0], k1[1], k2[0], k2[1], combinedLight, color, alpha);
+        }
+    }
+
+    // A quadrant pipe's arm on this side would share faces with the connector plate, so the plate is skipped there.
+    private static boolean quadrantConnects(AbstractFullPipe[] pipes, Direction d) {
+        for (AbstractFullPipe pipe : pipes)
+            if (!(pipe instanceof AbstractCenterCablePipe) && pipe.getPipeSideStatus(d) != PipeConnectionState.DISABLED)
+                return true;
+        return false;
+    }
+
+    /**
+     * Connector plate in the depth range [d0, d1] along d's axis: a square ring the size of a PP pipe arm, so the
+     * neighbor's rails meet its corners, plus the cable's frame bars (at [a, a+t] and [b-t, b]) continued across
+     * the ring so the cable's frame visibly joins it.
+     */
+    private static void drawPlate(PoseStack poseStack, VertexConsumer builder, TextureAtlasSprite sprite, Direction d,
+                                  float d0, float d1, float a, float b, float t, int combinedLight, int color, float alpha) {
+        float o0 = PrettyPipesCablePipe.PLATE_MIN, o1 = PrettyPipesCablePipe.PLATE_MAX, w = PrettyPipesCablePipe.PLATE_BAR;
+        drawRing(poseStack, builder, sprite, d, d0, d1, o0, o1, w, combinedLight, color, alpha);
+        drawCrossBars(poseStack, builder, sprite, d, d0, d1, o0 + w, o1 - w, a, b, t, combinedLight, color, alpha);
+    }
+
+    // Square ring [o0, o1] with bars of width w: two full-length bars along u, two shorter bars along v between them.
+    private static void drawRing(PoseStack poseStack, VertexConsumer builder, TextureAtlasSprite sprite, Direction d,
+                                 float d0, float d1, float o0, float o1, float w, int combinedLight, int color, float alpha) {
+        plateBox(poseStack, builder, sprite, d, d0, d1, o0, o0 + w, o0, o1, combinedLight, color, alpha);
+        plateBox(poseStack, builder, sprite, d, d0, d1, o1 - w, o1, o0, o1, combinedLight, color, alpha);
+        plateBox(poseStack, builder, sprite, d, d0, d1, o0 + w, o1 - w, o0, o0 + w, combinedLight, color, alpha);
+        plateBox(poseStack, builder, sprite, d, d0, d1, o0 + w, o1 - w, o1 - w, o1, combinedLight, color, alpha);
+    }
+
+    // The cable's bars ([a, a+t] and [b-t, b]) spanning the inside [i0, i1] of a ring: two full spans along u,
+    // and two along v split around them.
+    private static void drawCrossBars(PoseStack poseStack, VertexConsumer builder, TextureAtlasSprite sprite, Direction d,
+                                      float d0, float d1, float i0, float i1, float a, float b, float t,
+                                      int combinedLight, int color, float alpha) {
+        float[][] bars = {{a, a + t}, {b - t, b}};
+        for (float[] bar : bars) {
+            plateBox(poseStack, builder, sprite, d, d0, d1, i0, i1, bar[0], bar[1], combinedLight, color, alpha);
+            plateBox(poseStack, builder, sprite, d, d0, d1, bar[0], bar[1], i0, a, combinedLight, color, alpha);
+            plateBox(poseStack, builder, sprite, d, d0, d1, bar[0], bar[1], a + t, b - t, combinedLight, color, alpha);
+            plateBox(poseStack, builder, sprite, d, d0, d1, bar[0], bar[1], b, i1, combinedLight, color, alpha);
+        }
+    }
+
+    // Box with [d0, d1] along d's axis and [u0, u1] x [v0, v1] across it (u/v are the other two axes in x, y, z order).
+    private static void plateBox(PoseStack poseStack, VertexConsumer builder, TextureAtlasSprite sprite, Direction d,
+                                 float d0, float d1, float u0, float u1, float v0, float v1,
+                                 int combinedLight, int color, float alpha) {
+        switch (d.getAxis()) {
+            case X -> worldBox(poseStack, builder, sprite, d0, d1, u0, u1, v0, v1, combinedLight, color, alpha);
+            case Y -> worldBox(poseStack, builder, sprite, u0, u1, d0, d1, v0, v1, combinedLight, color, alpha);
+            case Z -> worldBox(poseStack, builder, sprite, u0, u1, v0, v1, d0, d1, combinedLight, color, alpha);
+        }
+    }
+
+    // drawCube with world-aligned bounds; its x-param is (1 - worldX), y-param is world Z and z-param is world Y.
+    private static void worldBox(PoseStack poseStack, VertexConsumer builder, TextureAtlasSprite sprite,
+                                 float minX, float maxX, float minY, float maxY, float minZ, float maxZ,
+                                 int combinedLight, int color, float alpha) {
+        RenderHelper.drawCube(poseStack, builder, sprite, 1f - maxX, 1f - minX, minZ, maxZ, minY, maxY, combinedLight, color, alpha);
     }
 
 }

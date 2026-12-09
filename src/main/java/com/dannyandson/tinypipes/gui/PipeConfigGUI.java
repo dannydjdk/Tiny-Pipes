@@ -7,6 +7,7 @@ import com.dannyandson.tinypipes.blocks.PipeConnectionState;
 import com.dannyandson.tinypipes.blocks.rendering.PipeBlockEntityRenderer;
 import com.dannyandson.tinypipes.components.RenderHelper;
 import com.dannyandson.tinypipes.components.full.AbstractCapFullPipe;
+import com.dannyandson.tinypipes.components.full.AbstractCenterCablePipe;
 import com.dannyandson.tinypipes.components.full.AbstractFullPipe;
 import com.dannyandson.tinypipes.network.ModNetworkHandler;
 import com.dannyandson.tinypipes.network.PushPipeConnection;
@@ -468,6 +469,9 @@ public class PipeConfigGUI extends Screen {
         legendY += 12;
         guiGraphics.fill(legendX, legendY, legendX + boxSize, legendY + boxSize, COLOR_DISABLED);
         guiGraphics.drawString(font, Component.translatable("tinypipes.gui.pipe_config.msg.disabled"), legendX + textGap, legendY, 0xFFFFFF);
+
+        // Center cables only connect or not; there is no pulling state.
+        if (getPipe() instanceof AbstractCenterCablePipe) return;
 
         legendY += 12;
         guiGraphics.fill(legendX, legendY, legendX + boxSize, legendY + boxSize, COLOR_PULLING);

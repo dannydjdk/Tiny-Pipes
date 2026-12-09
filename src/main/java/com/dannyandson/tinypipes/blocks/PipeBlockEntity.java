@@ -5,8 +5,9 @@ import com.dannyandson.tinypipes.api.Registry;
 import com.dannyandson.tinypipes.blocks.rendering.CachedPipeRenderer;
 import com.dannyandson.tinypipes.components.RenderHelper;
 import com.dannyandson.tinypipes.components.full.AbstractFullPipe;
+import com.dannyandson.tinypipes.components.full.AbstractCenterCablePipe;
 import com.dannyandson.tinypipes.components.full.PipeSide;
-import com.dannyandson.tinypipes.components.full.RefinedStorageCablePipe;
+import com.dannyandson.tinypipes.components.full.PrettyPipesCablePipe;
 import com.dannyandson.tinypipes.setup.ClientSetup;
 import com.dannyandson.tinypipes.setup.Registration;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -159,17 +160,33 @@ public class PipeBlockEntity extends BlockEntity {
         this.setChanged();
     }
 
+    // Regular block updates carry the pipe data only; items in transit go with the chunk-load tag below,
+    // so a sync() never resets the client's moving items.
     @Nullable
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
-        return ClientboundBlockEntityDataPacket.create(this);
+        return ClientboundBlockEntityDataPacket.create(this, (blockEntity, registries) -> ((PipeBlockEntity) blockEntity).getSyncTag(registries));
+    }
+
+    private CompoundTag getSyncTag(HolderLookup.Provider registries) {
+        CompoundTag nbt = new CompoundTag();
+        this.saveAdditional(nbt, registries);
+        return nbt;
     }
 
     @Override
     public @NotNull CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        CompoundTag nbt = new CompoundTag();
-        this.saveAdditional(nbt, registries);
+        CompoundTag nbt = getSyncTag(registries);
+        if (TinyPipes.PP_LOADED && getPipe(AbstractCenterCablePipe.SLOT) instanceof PrettyPipesCablePipe)
+            com.dannyandson.tinypipes.setup.PrettyPipesIntegration.writeItemsInTransit(this, nbt, registries);
         return nbt;
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag nbt, HolderLookup.Provider registries) {
+        super.handleUpdateTag(nbt, registries);
+        if (TinyPipes.PP_LOADED && nbt.contains(PrettyPipesCablePipe.ITEMS_SYNC_KEY))
+            com.dannyandson.tinypipes.setup.PrettyPipesIntegration.readItemsInTransit(this, nbt, registries);
     }
 
     @Override
@@ -308,8 +325,8 @@ public class PipeBlockEntity extends BlockEntity {
             } else {
                 slot = (z > .5) ? (x > .5) ? 0 : 1 : (x > .5) ? 2 : 3;
             }
-            // Select the RS cable only where its geometry was hit and no quadrant arm covers it there.
-            if (getPipe(RefinedStorageCablePipe.SLOT) instanceof RefinedStorageCablePipe cable
+            // Select the center cable only where its geometry was hit and no quadrant arm covers it there.
+            if (getPipe(AbstractCenterCablePipe.SLOT) instanceof AbstractCenterCablePipe cable
                     && hitsCable(cable, dir, x, y, z)) {
                 AbstractFullPipe quadrant = getPipe(slot);
                 if (quadrant == null || quadrant.getPipeSideStatus(dir) == PipeConnectionState.DISABLED)
@@ -323,12 +340,12 @@ public class PipeBlockEntity extends BlockEntity {
     }
 
     // True if the (nudged) hit point lies within the bundled cable's arm or stub on the given face.
-    private static boolean hitsCable(RefinedStorageCablePipe cable, Direction dir, double x, double y, double z) {
+    private static boolean hitsCable(AbstractCenterCablePipe cable, Direction dir, double x, double y, double z) {
         double a, b;
         if (dir.getAxis() == Direction.Axis.X) { a = y; b = z; }
         else if (dir.getAxis() == Direction.Axis.Y) { a = x; b = z; }
         else { a = x; b = y; }
-        float lo = RefinedStorageCablePipe.CORE_MIN, hi = RefinedStorageCablePipe.CORE_MAX;
+        float lo = cable.coreMin(), hi = cable.coreMax();
         if (a <= lo || a >= hi || b <= lo || b >= hi) return false;
         if (cable.isConnected(dir)) return true;
         double depth = switch (dir) {
@@ -336,11 +353,16 @@ public class PipeBlockEntity extends BlockEntity {
             case DOWN -> y; case UP -> 1 - y;
             case NORTH -> z; case SOUTH -> 1 - z;
         };
-        return depth >= RefinedStorageCablePipe.STUB_DEPTH - 0.002;
+        return depth >= cable.stubDepth() - 0.002;
     }
 
     public void tick() {
-        if (level.isClientSide) return;
+        if (level.isClientSide) {
+            // Client work is limited to each pipe's clientTick; everything below is server-only.
+            for (AbstractFullPipe pipe : pipes.values())
+                pipe.clientTick(this);
+            return;
+        }
         boolean update = false;
         for (AbstractFullPipe pipe : pipes.values())
             if (pipe.tick(this)) update = true;

@@ -40,6 +40,14 @@ versionRange="[2.0.0,)"
 ordering="AFTER"
 side="BOTH"
 
+# Pretty Pipes cables need the pipe API, which TinyPipes checks for at runtime.
+[[dependencies.tinypipes]]
+modId="prettypipes"
+type="optional"
+versionRange="*"
+ordering="AFTER"
+side="BOTH"
+
 [[dependencies.tinypipes]]
 modId="theoneprobe"
 type="optional"

@@ -3,34 +3,21 @@ package com.dannyandson.tinypipes.components.full;
 import com.dannyandson.tinypipes.TinyPipes;
 import com.dannyandson.tinypipes.blocks.PipeBlockEntity;
 import com.dannyandson.tinypipes.blocks.PipeConnectionState;
-import com.dannyandson.tinypipes.components.RenderHelper;
-import com.dannyandson.tinypipes.setup.ClientSetup;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.phys.shapes.Shapes;
-import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nullable;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * A Refined Storage network cable that lives as a sub-pipe inside the shared {@link PipeBlockEntity},
- * using the sentinel slot {@link #SLOT} (not a 2x2 quadrant) and rendered through the block's center
- * core; at most one per block. Holds <b>no RS types</b> — the provider is an opaque {@link Object} and
+ * using the center slot {@link #SLOT} (not a 2x2 quadrant) and rendered through the block's center
+ * core; at most one center cable per block. Holds <b>no RS types</b> — the provider is an opaque {@link Object} and
  * all RS calls live in {@code RefinedStorageIntegration}, loaded only when {@link TinyPipes#RS_LOADED}.
  */
-public class RefinedStorageCablePipe extends AbstractFullPipe {
-
-    /** Sentinel slot id, distinct from the four quadrant slots (0-3). */
-    public static final int SLOT = 4;
+public class RefinedStorageCablePipe extends AbstractCenterCablePipe {
 
     /** Tint used for the center-core cable geometry (steel blue-gray). */
     public static final int CABLE_COLOR = 0xFF9DB2C4;
@@ -41,9 +28,6 @@ public class RefinedStorageCablePipe extends AbstractFullPipe {
     /** In a bundle, unconnected sides show a stub from this depth (from the face) to the center cube. */
     public static final float STUB_DEPTH = 0.265625f;
 
-    /** Face-to-surface depth of the bundle center cube. */
-    public static final float BUNDLE_CUBE_DEPTH = 0.3125f;
-
     /**
      * RS {@code NetworkNodeContainerProvider}, kept opaque so this class references no RS types.
      * Created/consumed only via RefinedStorageIntegration; server-side only, never set on the client.
@@ -51,32 +35,27 @@ public class RefinedStorageCablePipe extends AbstractFullPipe {
     @Nullable
     private Object rsProvider = null;
 
-    /**
-     * Which sides currently have an RS connection. Computed server-side by RefinedStorageIntegration,
-     * persisted to NBT, read by the renderer for connection nubs — render state only, not the RS graph.
-     */
-    private final Map<Direction, Boolean> connections = new EnumMap<>(Direction.class);
+    // Connections (see AbstractCenterCablePipe) are computed server-side by RefinedStorageIntegration and
+    // read by the renderer for connection nubs — render state only, not the RS graph.
 
-    /**
-     * Post-load countdown during which connections are periodically re-evaluated: neighbors in adjacent
-     * chunks may not exist when the cable first loads, so one check can miss them. Server-side; not persisted.
-     */
-    private int loadSettleTicks = 0;
-
-    /** Begin the post-load re-evaluation window (~2 seconds). */
-    public void beginLoadSettle() {
-        this.loadSettleTicks = 40;
+    @Override
+    public float coreMin() {
+        return CORE_MIN;
     }
 
     @Override
-    public int slotPos() {
-        return SLOT;
+    public float coreMax() {
+        return CORE_MAX;
     }
 
     @Override
-    public TextureAtlasSprite getSprite() {
-        // Center bundle uses this when the cable is the only pipe; colored geometry is drawn by the renderer.
-        return RenderHelper.getSprite(ClientSetup.PIPE_TEXTURE);
+    public float stubDepth() {
+        return STUB_DEPTH;
+    }
+
+    @Override
+    protected String connectionsNbtKey() {
+        return "rsConnections";
     }
 
     @Override
@@ -95,16 +74,6 @@ public class RefinedStorageCablePipe extends AbstractFullPipe {
         this.rsProvider = provider;
     }
 
-    public boolean isConnected(Direction direction) {
-        return Boolean.TRUE.equals(connections.get(direction));
-    }
-
-    // Side state mirrors the RS connection set; any stored wrench/GUI state is ignored.
-    @Override
-    public PipeConnectionState getPipeSideStatus(Direction direction) {
-        return isConnected(direction) ? PipeConnectionState.ENABLED : PipeConnectionState.DISABLED;
-    }
-
     // RS owns connections, so wrench toggles and GUI packets are no-ops.
     @Override
     public void setConnectionState(PipeBlockEntity pipeBlockEntity, Direction direction, PipeConnectionState state) { }
@@ -113,57 +82,10 @@ public class RefinedStorageCablePipe extends AbstractFullPipe {
     @Override
     public void openGUI(PipeBlockEntity pipeBlockEntity, Player player) { }
 
-    /** Collision/outline shape matching the rendered cable: arms on connected sides, stubs elsewhere when bundled. */
-    public VoxelShape getShape(boolean bundle) {
-        VoxelShape shape = Shapes.empty();
-        for (Direction d : Direction.values()) {
-            if (isConnected(d))
-                shape = Shapes.or(shape, armBox(d, 0, CORE_MIN * 16));
-            else if (bundle)
-                shape = Shapes.or(shape, armBox(d, STUB_DEPTH * 16, BUNDLE_CUBE_DEPTH * 16));
-        }
-        return shape;
-    }
-
-    // Box on the cable axis toward d, spanning [from, to] pixels measured inward from that face.
-    private static VoxelShape armBox(Direction d, double from, double to) {
-        double lo = CORE_MIN * 16, hi = CORE_MAX * 16;
-        return switch (d) {
-            case NORTH -> Block.box(lo, lo, from, hi, hi, to);
-            case SOUTH -> Block.box(lo, lo, 16 - to, hi, hi, 16 - from);
-            case WEST  -> Block.box(from, lo, lo, to, hi, hi);
-            case EAST  -> Block.box(16 - to, lo, lo, 16 - from, hi, hi);
-            case DOWN  -> Block.box(lo, from, lo, hi, to, hi);
-            case UP    -> Block.box(lo, 16 - to, lo, hi, 16 - from, hi);
-        };
-    }
-
     @Override
     public void appendOverlayInfo(List<Component> lines, PipeBlockEntity pipeBlockEntity, Direction side) {
         // RS cables track their own per-side connection set rather than the push/pull side state,
         // so the generic state line doesn't apply; the type name in the header is enough here.
-    }
-
-    /**
-     * Replace the connection state. Returns true if anything changed (so callers can decide whether
-     * to mark the render cache dirty / sync).
-     */
-    public boolean setConnections(Map<Direction, Boolean> newConnections) {
-        boolean changed = false;
-        for (Direction direction : Direction.values()) {
-            boolean now = Boolean.TRUE.equals(newConnections.get(direction));
-            if (isConnected(direction) != now) {
-                changed = true;
-            }
-            connections.put(direction, now);
-        }
-        return changed;
-    }
-
-    @Override
-    public void autoConnectOnPlace(PipeBlockEntity pipeBlockEntity) {
-        // Refined Storage owns connection logic for cables; the Tiny Pipes per-side auto-connect
-        // does not apply here. Render connections are refreshed via the BlockEntity lifecycle.
     }
 
     @Override
@@ -236,54 +158,14 @@ public class RefinedStorageCablePipe extends AbstractFullPipe {
     @Override
     public boolean tick(PipeBlockEntity pipeBlockEntity) {
         boolean change = super.tick(pipeBlockEntity);
-        if (loadSettleTicks > 0) {
-            loadSettleTicks--;
-            // Re-evaluate render connections across the settle window; refreshConnections only syncs on
-            // actual change, so repeats are cheap. Guarded so the RS class stays unloaded when RS is absent.
-            if (TinyPipes.RS_LOADED
-                    && loadSettleTicks % 10 == 0
-                    && pipeBlockEntity.getLevel() != null
-                    && !pipeBlockEntity.getLevel().isClientSide) {
-                com.dannyandson.tinypipes.setup.RefinedStorageIntegration.refreshConnections(pipeBlockEntity, this);
-            }
+        // Re-evaluate render connections across the settle window; refreshConnections only syncs on
+        // actual change, so repeats are cheap. Guarded so the RS class stays unloaded when RS is absent.
+        if (tickLoadSettle()
+                && TinyPipes.RS_LOADED
+                && pipeBlockEntity.getLevel() != null
+                && !pipeBlockEntity.getLevel().isClientSide) {
+            com.dannyandson.tinypipes.setup.RefinedStorageIntegration.refreshConnections(pipeBlockEntity, this);
         }
         return change;
-    }
-
-    @Override
-    public void rotate(Rotation rotation) {
-        super.rotate(rotation);
-        rotateMap(connections, rotation);
-    }
-
-    @Override
-    public CompoundTag writeNBT() {
-        CompoundTag nbt = super.writeNBT();
-        if (!connections.isEmpty()) {
-            CompoundTag conn = new CompoundTag();
-            for (Map.Entry<Direction, Boolean> entry : connections.entrySet()) {
-                if (entry.getKey() != null) {
-                    conn.putBoolean(entry.getKey().name(), Boolean.TRUE.equals(entry.getValue()));
-                }
-            }
-            nbt.put("rsConnections", conn);
-        }
-        return nbt;
-    }
-
-    @Override
-    public void readNBT(CompoundTag compoundTag) {
-        super.readNBT(compoundTag);
-        connections.clear();
-        if (compoundTag.contains("rsConnections")) {
-            CompoundTag conn = compoundTag.getCompound("rsConnections");
-            for (String key : conn.getAllKeys()) {
-                try {
-                    connections.put(Direction.valueOf(key), conn.getBoolean(key));
-                } catch (IllegalArgumentException ignored) {
-                    // unknown direction key; skip
-                }
-            }
-        }
     }
 }

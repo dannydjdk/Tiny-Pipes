@@ -53,6 +53,9 @@ public class Registration {
     // Refined Storage cable item. Null unless RS is installed; registered via registerRefinedStorageItems().
     public static Supplier<Item> RS_CABLE_ITEM = null;
 
+    // Pretty Pipes cable item. Null unless PP (with the API) is installed; registered via registerPrettyPipesItems().
+    public static Supplier<Item> PP_CABLE_ITEM = null;
+
     public static final Supplier<MenuType<ItemFilterContainerMenu>> ITEM_FILTER_MENU_TYPE = MENU_TYPES.register("item_filter", () -> new MenuType<>(ItemFilterContainerMenu::createMenu, FeatureFlags.DEFAULT_FLAGS));
     public static final Supplier<MenuType<FluidFilterContainerMenu>> FLUID_FILTER_MENU_TYPE = MENU_TYPES.register("fluid_filter", () -> new MenuType<>(FluidFilterContainerMenu::createFluidMenu, FeatureFlags.DEFAULT_FLAGS));
 
@@ -84,6 +87,8 @@ public class Registration {
         Registry.registerFullPipeItem(EnergyPipe.class,ENERGY_PIPE_ITEM.get());
         if (RS_CABLE_ITEM != null)
             Registry.registerFullPipeItem(com.dannyandson.tinypipes.components.full.RefinedStorageCablePipe.class, RS_CABLE_ITEM.get());
+        if (PP_CABLE_ITEM != null)
+            Registry.registerFullPipeItem(PrettyPipesCablePipe.class, PP_CABLE_ITEM.get());
     }
 
     /**
@@ -92,5 +97,13 @@ public class Registration {
      */
     public static void registerRefinedStorageItems(){
         RS_CABLE_ITEM = ITEMS.register("full_rs_cable", FullPipeItem::new);
+    }
+
+    /**
+     * Registers the Pretty Pipes cable item. Called from the TinyPipes constructor (before the
+     * deferred item register fires) only when Pretty Pipes with the API is installed.
+     */
+    public static void registerPrettyPipesItems(){
+        PP_CABLE_ITEM = ITEMS.register("full_pp_cable", FullPipeItem::new);
     }
 }

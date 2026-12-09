@@ -38,6 +38,8 @@ public class FullPipeItem extends Item {
             if (context.getLevel().getBlockEntity(context.getClickedPos().offset(context.getClickedFace().getNormal())) instanceof PipeBlockEntity pipeBlockEntity && context.getPlayer() != null) {
                 Registration.PIPE_BLOCK.get().useWithoutItem(pipeBlockEntity.getBlockState(), context.getLevel(), pipeBlockEntity.getBlockPos(), context.getPlayer(), PipeBlockEntity.getPlayerCollisionHitResult(context.getPlayer(), context.getLevel()));
             }
+            // Report success: NeoForge applies block changes captured during useOn (client syncs and neighbor updates) when the action is consumed.
+            return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
         }
          return super.useOn(context);
     }

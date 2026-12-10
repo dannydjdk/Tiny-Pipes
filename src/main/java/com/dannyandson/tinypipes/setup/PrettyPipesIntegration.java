@@ -119,7 +119,7 @@ public final class PrettyPipesIntegration {
         if (level == null || level.isClientSide) return;
         BlockPos pos = be.getBlockPos();
         Map<Direction, Boolean> result = new EnumMap<>(Direction.class);
-        Set<Direction> newlyConnectedPipes = EnumSet.noneOf(Direction.class);
+        Set<Direction> newlyConnected = EnumSet.noneOf(Direction.class);
         boolean sideStateChanged = false;
         for (Direction direction : Direction.values()) {
             BlockPos neighborPos = pos.relative(direction);
@@ -135,12 +135,14 @@ public final class PrettyPipesIntegration {
             if (neighbor instanceof CableConnectable other) {
                 // Another PP cable: decide from willingness on both ends, since neither connects first.
                 connected = !cable.isBlocked(direction) && !other.cable.isBlocked(direction.getOpposite());
+                if (connected && !cable.isConnected(direction))
+                    newlyConnected.add(direction);
             } else {
                 // Gone, a PP pipe (its own state holds any block), or an endpoint (never connects back).
                 // Our disabled flag only applies between cables, so forget it here.
                 if (cable.setBlocked(direction, false)) sideStateChanged = true;
                 connected = neighbor != null && neighbor.isConnected(direction.getOpposite());
-                if (connected && !cable.isConnected(direction)) newlyConnectedPipes.add(direction);
+                if (connected && !cable.isConnected(direction)) newlyConnected.add(direction);
                 facesPipe = connected;
             }
             // Render-only: which connected sides meet a real PP pipe and get a connector plate.
@@ -155,8 +157,8 @@ public final class PrettyPipesIntegration {
         if (changed || forceNotify) {
             PipeNetwork network = PipeNetwork.get(level);
             network.onPipeConnectableStateChanged(pos);
-            // A PP pipe that connected to us before we connected back was made a node; let it re-check.
-            for (Direction direction : newlyConnectedPipes) {
+            // A neighbor that connected to us before we connected back was made a node; let it re-check.
+            for (Direction direction : newlyConnected) {
                 BlockPos neighborPos = pos.relative(direction);
                 network.onPipeConnectableStateChanged(neighborPos);
             }

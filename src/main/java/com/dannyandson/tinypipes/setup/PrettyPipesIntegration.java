@@ -104,10 +104,10 @@ public final class PrettyPipesIntegration {
      * Cable gone from {@code pos}: leave the network and drop items in transit. Call only after the block
      * stops providing the capability (cable out of the pipe map, or block entity removed).
      */
-    public static void onRemoved(final Level level, final BlockPos pos, final BlockState state) {
+    public static void onRemoved(final Level level, final BlockPos pos) {
         if (level.isClientSide) return;
         level.invalidateCapabilities(pos);
-        PipeNetwork.get(level).onPipeConnectableRemoved(pos, state);
+        PipeNetwork.get(level).onPipeConnectableRemoved(pos);
     }
 
     /**
@@ -154,11 +154,11 @@ public final class PrettyPipesIntegration {
         }
         if (changed || forceNotify) {
             PipeNetwork network = PipeNetwork.get(level);
-            network.onPipeConnectableStateChanged(pos, be.getBlockState());
+            network.onPipeConnectableStateChanged(pos);
             // A PP pipe that connected to us before we connected back was made a node; let it re-check.
             for (Direction direction : newlyConnectedPipes) {
                 BlockPos neighborPos = pos.relative(direction);
-                network.onPipeConnectableStateChanged(neighborPos, level.getBlockState(neighborPos));
+                network.onPipeConnectableStateChanged(neighborPos);
             }
         }
     }

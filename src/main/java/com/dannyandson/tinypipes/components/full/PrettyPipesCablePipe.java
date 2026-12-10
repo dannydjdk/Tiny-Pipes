@@ -161,7 +161,7 @@ public class PrettyPipesCablePipe extends AbstractCenterCablePipe {
         if (TinyPipes.PP_LOADED
                 && pipeBlockEntity.getLevel() != null
                 && !pipeBlockEntity.getLevel().isClientSide) {
-            PrettyPipesIntegration.onRemoved(pipeBlockEntity.getLevel(), pipeBlockEntity.getBlockPos(), pipeBlockEntity.getBlockState());
+            PrettyPipesIntegration.onRemoved(pipeBlockEntity.getLevel(), pipeBlockEntity.getBlockPos());
         }
     }
 

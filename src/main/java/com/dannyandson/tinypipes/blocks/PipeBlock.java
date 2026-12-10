@@ -138,7 +138,7 @@ public class PipeBlock extends BaseEntityBlock {
                 && pipeBlockEntity.getPipe(AbstractCenterCablePipe.SLOT) instanceof PrettyPipesCablePipe;
         super.onRemove(state, level, pos, newState, movedByPiston);
         if (hadPpCable)
-            com.dannyandson.tinypipes.setup.PrettyPipesIntegration.onRemoved(level, pos, state);
+            com.dannyandson.tinypipes.setup.PrettyPipesIntegration.onRemoved(level, pos);
     }
 
     @Override

@@ -9,10 +9,13 @@
   "ingredients": [
     {
       "item": "prettypipes:pipe"
+    },
+    {
+      "item": "tinypipes:full_item_pipe"
     }
   ],
   "result": {
     "id": "tinypipes:full_pp_cable",
-    "count": 4
+    "count": 2
   }
 }

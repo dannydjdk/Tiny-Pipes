@@ -54,13 +54,11 @@ public class TinyPipes
             modEventBus.addListener(com.dannyandson.tinypipes.setup.RefinedStorageIntegration::registerCapabilities);
         }
 
-        // Pretty Pipes is optional too, and older versions lack the pipe API, so check for it as well.
-        PP_LOADED = ModList.get().isLoaded("prettypipes") && hasPrettyPipesSegmentApi();
+        // Same for Pretty Pipes which is optional too; version with API is checked for in neoforge.mods.toml.
+        PP_LOADED = ModList.get().isLoaded("prettypipes");
         if (PP_LOADED) {
             Registration.registerPrettyPipesItems();
             modEventBus.addListener(com.dannyandson.tinypipes.setup.PrettyPipesIntegration::registerCapabilities);
-        } else if (ModList.get().isLoaded("prettypipes")) {
-            LOGGER.warn("Pretty Pipes is installed but lacks the pipe API; Pretty Pipes cables are disabled.");
         }
 
         Registration.register(modEventBus);
@@ -69,17 +67,6 @@ public class TinyPipes
 
         // Optional overlay-mod integration (The One Probe via IMC; Jade self-registers via @WailaPlugin).
         com.dannyandson.tinypipes.compat.CompatHandler.register();
-    }
-
-    // The PP pipe API arrived with IPipeConnectable.isConnected. Reflection only; nothing is initialized here.
-    private static boolean hasPrettyPipesSegmentApi() {
-        try {
-            Class.forName("de.ellpeck.prettypipes.pipe.IPipeConnectable", false, TinyPipes.class.getClassLoader())
-                    .getMethod("isConnected", net.minecraft.core.Direction.class);
-            return true;
-        } catch (ReflectiveOperationException | LinkageError e) {
-            return false;
-        }
     }
 
     private void setup(final FMLCommonSetupEvent event)
